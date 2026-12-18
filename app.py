@@ -4,14 +4,14 @@ from functools import wraps
 import bcrypt
 import certifi
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request,send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 import jwt
 from pymongo import MongoClient
 
 load_dotenv()
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=".", static_url_path="")
 CORS(app)
 
 mongo_uri = os.getenv("MONGO_URI")
@@ -44,7 +44,22 @@ def token_required(f):
 
 @app.route("/", methods=["GET"])
 def home():
-    return send_from_directory("static","index.html")
+    return send_from_directory(".", "index.html")
+
+
+@app.route("/manifest.json", methods=["GET"])
+def manifest():
+    return send_from_directory(".", "manifest.json")
+
+
+@app.route("/sw.js", methods=["GET"])
+def service_worker():
+    return send_from_directory(".", "sw.js", mimetype="application/javascript")
+
+
+@app.route("/favicon.ico", methods=["GET"])
+def favicon():
+    return "", 204
 
 
 @app.route("/api/signup", methods=["POST"])
