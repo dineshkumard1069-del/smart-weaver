@@ -1,0 +1,335 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>Smart Weaver PWA</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f8fafc; color: #0f172a; padding-bottom: 80px; }
+    header { background: #4f46e5; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    .container { max-width: 520px; margin: 16px auto; padding: 0 14px; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(15,23,42,0.06); }
+    input, select, textarea, button { width: 100%; padding: 10px 12px; margin-top: 8px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; }
+    button { background: #4f46e5; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    button.success { background: #16a34a; color: #fff; }
+    .error-msg { color: #dc2626; font-weight: 700; margin-top: 8px; font-size: 14px; }
+    .ok-msg { color: #16a34a; font-weight: 600; margin-top: 8px; font-size: 14px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button { margin-top: 0; padding: 8px; font-size: 13px; }
+    .prod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .prod-card { background: #fff; border-radius: 10px; padding: 10px; box-shadow: 0 1px 6px rgba(15,23,42,0.06); display: flex; flex-direction: column; justify-content: space-between; }
+    .prod-card img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; background: #f1f5f9; }
+    .install-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #1e293b; color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; z-index: 20; }
+    .install-bar button { width: auto; margin-top: 0; padding: 8px 16px; background: #22c55e; }
+    .hidden { display: none !important; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>Smart Weaver</strong></div>
+    <button id="logoutBtn" class="secondary hidden" style="width:auto;margin-top:0;padding:6px 12px;" onclick="logout()">Logout</button>
+  </header>
+
+  <div class="container">
+    <!-- AUTH SECTION -->
+    <div id="authSection" class="card">
+      <h3 style="margin:0 0 8px;">Login / Sign Up</h3>
+      <input type="email" id="authEmail" placeholder="Email address" />
+      <input type="password" id="authPassword" placeholder="Password" />
+      <div id="authError" class="error-msg"></div>
+      <div id="authSuccess" class="ok-msg"></div>
+      <div class="row">
+        <button onclick="login()">Login</button>
+        <button class="secondary" onclick="signup()">Sign Up</button>
+      </div>
+    </div>
+
+    <!-- MAIN APP SECTION -->
+    <div id="appSection" class="hidden">
+      <!-- PROFILE CARD -->
+      <div class="card">
+        <h3 style="margin:0 0 6px;">Profile Details</h3>
+        <select id="accountType" onchange="toggleProfileFields()">
+          <option value="individual">Individual</option>
+          <option value="company">Company</option>
+        </select>
+        <div id="individualFields">
+          <input type="text" id="profName" placeholder="Your Name" />
+        </div>
+        <div id="companyFields" class="hidden">
+          <input type="text" id="companyName" placeholder="Company Name" />
+          <textarea id="companyDetails" rows="2" placeholder="Company Details (GST, Loom count, etc.)"></textarea>
+        </div>
+        <input type="text" id="profPhone" placeholder="Phone Number" />
+        <input type="text" id="profAddress" placeholder="Address" />
+        <button onclick="saveProfile()">Save Profile</button>
+        <div id="profileMsg" class="ok-msg"></div>
+      </div>
+
+      <!-- MARKETPLACE TABS -->
+      <div class="card">
+        <div class="tabs">
+          <button onclick="loadProducts('yarn')">Yarn</button>
+          <button onclick="loadProducts('loom_part')">Loom Parts</button>
+          <button onclick="loadProducts('saree')">Sarees</button>
+        </div>
+        <div id="productsList" class="prod-grid"></div>
+      </div>
+
+      <!-- SELL / UPLOAD PRODUCT -->
+      <div class="card">
+        <h3 style="margin:0 0 6px;">Sell / Upload Item</h3>
+        <select id="sellCategory">
+          <option value="saree">Saree</option>
+          <option value="yarn">Yarn / Thread</option>
+          <option value="loom_part">Loom Part</option>
+        </select>
+        <input type="text" id="sellTitle" placeholder="Item Title (e.g., Kanchipuram Silk Saree)" />
+        <input type="number" id="sellPrice" placeholder="Price (INR)" />
+        <textarea id="sellDesc" rows="2" placeholder="Description"></textarea>
+        <input type="file" id="sellPhoto" accept="image/*" />
+        <button class="success" onclick="addProduct()">Publish Listing</button>
+        <div id="sellMsg" class="ok-msg"></div>
+      </div>
+
+      <!-- ORDER & PAYMENT BOX -->
+      <div id="orderBox" class="card hidden">
+        <h3 style="margin:0 0 6px;">Buy Selected Item</h3>
+        <div id="selectedItemInfo"></div>
+        <input type="number" id="orderQty" value="1" min="1" onchange="updateOrderTotal()" />
+        <div id="orderTotalText" style="font-weight:700;margin-top:8px;"></div>
+        <select id="paymentMethod">
+          <option value="Paytm">Paytm</option>
+          <option value="UPI">UPI</option>
+          <option value="Cash on Delivery">Cash on Delivery</option>
+        </select>
+        <input type="text" id="paymentRef" placeholder="Paytm / UPI Transaction ID (optional)" />
+        <button class="success" onclick="placeOrder()">Confirm Order</button>
+        <div id="orderMsg" class="ok-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM INSTALL BAR -->
+  <div class="install-bar">
+    <span>Install Smart Weaver App</span>
+    <button id="installBtn" onclick="installApp()">Install</button>
+  </div>
+
+  <script>
+    let token = localStorage.getItem("sw_token") || "";
+    let selectedProduct = null;
+    let deferredPrompt = null;
+    let currentCategory = "saree";
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/static/sw.js");
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    function installApp() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+      } else {
+        alert("Browser menu (⋮) -> 'Install app' or 'Add to Home screen' click pannunga.");
+      }
+    }
+
+    function setAuthenticated(isAuth, user = null) {
+      document.getElementById("authSection").classList.toggle("hidden", isAuth);
+      document.getElementById("appSection").classList.toggle("hidden", !isAuth);
+      document.getElementById("logoutBtn").classList.toggle("hidden", !isAuth);
+      if (isAuth && user) {
+        document.getElementById("accountType").value = user.account_type || "individual";
+        document.getElementById("profName").value = user.name || "";
+        document.getElementById("companyName").value = user.company_name || "";
+        document.getElementById("companyDetails").value = user.company_details || "";
+        document.getElementById("profPhone").value = user.phone || "";
+        document.getElementById("profAddress").value = user.address || "";
+        toggleProfileFields();
+        loadProducts(currentCategory);
+      }
+    }
+
+    function toggleProfileFields() {
+      const type = document.getElementById("accountType").value;
+      document.getElementById("individualFields").classList.toggle("hidden", type !== "individual");
+      document.getElementById("companyFields").classList.toggle("hidden", type !== "company");
+    }
+
+    async function signup() {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      document.getElementById("authError").textContent = "";
+      document.getElementById("authSuccess").textContent = "";
+      const res = await fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("authError").textContent = data.error || "Signup failed";
+      } else {
+        document.getElementById("authSuccess").textContent = "Account created! Now click Login.";
+      }
+    }
+
+    async function login() {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      document.getElementById("authError").textContent = "";
+      document.getElementById("authSuccess").textContent = "";
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("authError").textContent = data.error === "wrong" ? "wrong" : (data.error || "Login failed");
+        return;
+      }
+      token = data.token;
+      localStorage.setItem("sw_token", token);
+      setAuthenticated(true, data.user);
+    }
+
+    function logout() {
+      token = "";
+      localStorage.removeItem("sw_token");
+      setAuthenticated(false);
+    }
+
+    async function saveProfile() {
+      const payload = {
+        account_type: document.getElementById("accountType").value,
+        name: document.getElementById("profName").value.trim(),
+        company_name: document.getElementById("companyName").value.trim(),
+        company_details: document.getElementById("companyDetails").value.trim(),
+        phone: document.getElementById("profPhone").value.trim(),
+        address: document.getElementById("profAddress").value.trim()
+      };
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById("profileMsg").textContent = res.ok ? "Profile saved to Atlas!" : (data.error || "Error");
+    }
+
+    async function loadProducts(category) {
+      currentCategory = category;
+      const res = await fetch("/api/products?category=" + encodeURIComponent(category));
+      const data = await res.json();
+      const list = document.getElementById("productsList");
+      list.innerHTML = "";
+      (data.products || []).forEach((p) => {
+        const card = document.createElement("div");
+        card.className = "prod-card";
+        const imgSrc = p.image_url || "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='120'><rect width='200' height='120' fill='%23e2e8f0'/><text x='100' y='65' text-anchor='middle' fill='%23475569' font-size='14'>No Photo</text></svg>";
+        card.innerHTML = `
+          <img src="${imgSrc}" alt="${p.title}" />
+          <div style="margin-top:6px;">
+            <strong>${p.title}</strong>
+            <div style="color:#4f46e5;font-weight:700;margin-top:2px;">₹${p.price}</div>
+          </div>
+          <button style="margin-top:8px;padding:7px;" onclick='selectForOrder(${JSON.stringify(p)})'>Buy</button>
+        `;
+        list.appendChild(card);
+      });
+      if (!(data.products || []).length) {
+        list.innerHTML = "<p style='grid-column:1/-1;color:#64748b;'>No items in this category yet.</p>";
+      }
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function addProduct() {
+      const fileInput = document.getElementById("sellPhoto");
+      let imageUrl = "";
+      if (fileInput.files && fileInput.files[0]) {
+        imageUrl = await readFileAsDataURL(fileInput.files[0]);
+      }
+      const payload = {
+        category: document.getElementById("sellCategory").value,
+        title: document.getElementById("sellTitle").value.trim(),
+        price: parseFloat(document.getElementById("sellPrice").value),
+        description: document.getElementById("sellDesc").value.trim(),
+        image_url: imageUrl
+      };
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById("sellMsg").textContent = res.ok ? "Item published!" : (data.error || "Failed");
+      if (res.ok) {
+        document.getElementById("sellTitle").value = "";
+        document.getElementById("sellPrice").value = "";
+        document.getElementById("sellDesc").value = "";
+        fileInput.value = "";
+        loadProducts(payload.category);
+      }
+    }
+
+    function selectForOrder(prod) {
+      selectedProduct = prod;
+      document.getElementById("orderBox").classList.remove("hidden");
+      document.getElementById("selectedItemInfo").innerHTML = `<strong>${prod.title}</strong> — ₹${prod.price} each`;
+      document.getElementById("orderQty").value = 1;
+      document.getElementById("orderMsg").textContent = "";
+      updateOrderTotal();
+      document.getElementById("orderBox").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function updateOrderTotal() {
+      if (!selectedProduct) return;
+      const qty = Math.max(1, parseInt(document.getElementById("orderQty").value || "1", 10));
+      document.getElementById("orderTotalText").textContent = `Total: ₹${(selectedProduct.price * qty).toFixed(2)}`;
+    }
+
+    async function placeOrder() {
+      if (!selectedProduct) return;
+      const qty = Math.max(1, parseInt(document.getElementById("orderQty").value || "1", 10));
+      const payload = {
+        items: [{ id: selectedProduct.id, title: selectedProduct.title, price: selectedProduct.price, qty }],
+        total_amount: selectedProduct.price * qty,
+        payment_method: document.getElementById("paymentMethod").value,
+        payment_ref: document.getElementById("paymentRef").value.trim()
+      };
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById("orderMsg").textContent = res.ok ? `Order saved! ID: ${data.order_id}` : (data.error || "Order failed");
+    }
+
+    if (token) {
+      setAuthenticated(true, null);
+    }
+  </script>
+</body>
+</html>
