@@ -1,0 +1,8 @@
+flask
+flask-cors
+pymongo
+certifi
+python-dotenv
+bcrypt
+PyJWT
+gunicorn
